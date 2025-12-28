@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MoneAds - Ads View Helper</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        
+        /* Phone Frame Simulation */
+        .phone-frame {
+            width: 100vw;
+            height: 100vh;
+            max-width: 430px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        @media (min-width: 768px) {
+            .phone-frame {
+                height: 90vh;
+                margin-top: 5vh;
+                border-radius: 40px;
+                box-shadow: 0 25px 80px rgba(0,0,0,0.4);
+            }
+        }
+        
+        /* Splash Screen */
+        #splash-screen {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, #e0f7fa 0%, #b2ebf2 50%, #80deea 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+        
+        #splash-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        #animation-canvas {
+            width: 100%;
+            height: 60%;
+        }
+        
+        .splash-text {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #00695c;
+            margin-top: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        /* Side Menu Overlay */
+        #menu-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        
+        #menu-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        /* Side Menu Drawer */
+        #side-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 60%;
+            height: 100%;
+            background: white;
+            z-index: 60;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            box-shadow: 5px 0 20px rgba(0,0,0,0.3);
+        }
+        
+        #side-menu.active {
+            transform: translateX(0);
+        }
+        
+        .menu-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 40px 20px 20px;
+            color: white;
+        }
+        
+        .menu-item {
+            padding: 18px 25px;
+            font-size: 1.1rem;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.2s, padding-left 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .menu-item:hover {
+            background: #f5f5f5;
+            padding-left: 30px;
+        }
+        
+        .menu-item.active {
+            background: #e8f5e9;
+            color: #2e7d32;
+            font-weight: 600;
+        }
+        
+        /* Main App Container */
+        #app-container {
+            position: absolute;
+            inset: 0;
+            background: #f5f5f5;
+        }
+        
+        /* Header */
+        .app-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .hamburger {
+            width: 28px;
+            height: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            padding: 5px;
+        }
+        
+        .hamburger span {
+            display: block;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+        
+        .header-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+        
+        /* Page Container */
+        .page {
+            display: none;
+            padding: 30px 20px;
+            height: calc(100% - 60px);
+            overflow-y: auto;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        /* Homepage */
+        #homepage {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+        }
+        
+        #homepage.active {
+            display: flex;
+        }
+        
+        .home-logo {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        
+        .home-title {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 40px;
+        }
+        
+        .action-btn {
+            width: 200px;
+            padding: 20px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .btn-view {
+            background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+        }
+        
+        .btn-view:hover {
+            box-shadow: 0 12px 35px rgba(33, 150, 243, 0.4);
+        }
+        
+        .btn-auto {
+            background: linear-gradient(135deg, #4CAF50 0%, #388E3C 100%);
+        }
+        
+        .btn-auto:hover {
+            box-shadow: 0 12px 35px rgba(76, 175, 80, 0.4);
+        }
+        
+        .btn-stop {
+            background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 8px 25px rgba(244, 67, 54, 0.4); }
+            50% { box-shadow: 0 8px 40px rgba(244, 67, 54, 0.7); }
+        }
+        
+        /* Link Page */
+        .page-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .input-group {
+            margin-bottom: 25px;
+        }
+        
+        .input-label {
+            display: block;
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        .text-input {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 15px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        
+        .text-input:focus {
+            border-color: #667eea;
+        }
+        
+        .save-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .save-btn:hover {
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .current-link {
+            margin-top: 30px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 15px;
+            border-left: 4px solid #4CAF50;
+        }
+        
+        .current-link-title {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .current-link-url {
+            font-size: 0.95rem;
+            color: #2e7d32;
+            word-break: break-all;
+        }
+        
+        /* Settings Page */
+        .profile-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+        
+        .profile-photo {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        
+        .profile-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .photo-edit-hint {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 10px;
+        }
+        
+        #photo-input {
+            display: none;
+        }
+        
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #333;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 0.95rem;
+            z-index: 200;
+            opacity: 0;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+        
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        
+        .toast.error {
+            background: #f44336;
+        }
+        
+        .toast.success {
+            background: #4CAF50;
+        }
+        
+        /* Timer Display */
+        .timer-display {
+            font-size: 1rem;
+            color: #666;
+            margin-top: 20px;
+            text-align: center;
+            min-height: 24px;
+        }
+        
+        /* Snowball explosion particles */
+        .particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        
+        /* Icons */
+        .icon {
+            font-size: 1.3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-frame">
+        <!-- Splash Screen with 3D Animation -->
+        <div id="splash-screen">
+            <canvas id="animation-canvas"></canvas>
+            <div class="splash-text">MoneAds</div>
+        </div>
+        
+        <!-- Menu Overlay -->
+        <div id="menu-overlay"></div>
+        
+        <!-- Side Menu Drawer -->
+        <div id="side-menu">
+            <div class="menu-header">
+                <div style="font-size: 1.5rem; font-weight: bold;">MoneAds</div>
+                <div style="font-size: 0.9rem; opacity: 0.8; margin-top: 5px;">Ads View Helper</div>
+            </div>
+            <div class="menu-item active" data-page="homepage">
+                <span class="icon">🏠</span>
+                <span>Homepage</span>
+            </div>
+            <div class="menu-item" data-page="link">
+                <span class="icon">🔗</span>
+                <span>Link</span>
+            </div>
+            <div class="menu-item" data-page="setting">
+                <span class="icon">⚙️</span>
+                <span>Setting</span>
+            </div>
+        </div>
+        
+        <!-- Main App Container -->
+        <div id="app-container">
+            <!-- Header -->
+            <div class="app-header">
+                <div class="hamburger" id="hamburger-btn">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+                <div class="header-title">MoneAds</div>
+            </div>
+            
+            <!-- Homepage -->
+            <div id="homepage" class="page active">
+                <div class="home-logo">🐧</div>
+                <div class="home-title">Welcome to MoneAds</div>
+                <button class="action-btn btn-view" id="view-btn">View</button>
+                <button class="action-btn btn-auto" id="auto-btn">Auto View</button>
+                <div class="timer-display" id="timer-display"></div>
+            </div>
+            
+            <!-- Link Page -->
+            <div id="link" class="page">
+                <div class="page-title">🔗 Manage Link</div>
+                <div class="input-group">
+                    <label class="input-label">Enter or paste your link</label>
+                    <input type="url" class="text-input" id="link-input" placeholder="https://example.com">
+                </div>
+                <button class="save-btn" id="save-link-btn">💾 Save Link</button>
+                <div class="current-link" id="current-link-display" style="display: none;">
+                    <div class="current-link-title">Currently Saved Link:</div>
+                    <div class="current-link-url" id="saved-link-text"></div>
+                </div>
+            </div>
+            
+            <!-- Settings Page -->
+            <div id="setting" class="page">
+                <div class="page-title">⚙️ Profile Settings</div>
+                <div class="profile-section">
+                    <div class="profile-photo" id="profile-photo">
+                        <span id="profile-emoji">👤</span>
+                        <img id="profile-img" style="display: none;">
+                    </div>
+                    <div class="photo-edit-hint">Tap to change photo</div>
+                    <input type="file" id="photo-input" accept="image/*">
+                </div>
+                <div class="input-group">
+                    <label class="input-label">Nickname</label>
+                    <input type="text" class="text-input" id="nickname-input" placeholder="Enter your nickname">
+                </div>
+                <button class="save-btn" id="save-profile-btn">💾 Save Profile</button>
+            </div>
+        </div>
+        
+        <!-- Toast Notification -->
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        // ==========================================
+        // MoneAds - Web Simulation
+        // ==========================================
+        
+        // ========== LOCAL STORAGE HELPERS ==========
+        const Storage = {
+            get: (key) => {
+                try {
+                    return JSON.parse(localStorage.getItem(key));
+                } catch {
+                    return localStorage.getItem(key);
+                }
+            },
+            set: (key, value) => {
+                localStorage.setItem(key, typeof value === 'object' ? JSON.stringify(value) : value);
+            }
+        };
+        
+        // ========== TOAST NOTIFICATIONS ==========
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+        
+        // ========== 3D PENGUIN ANIMATION ==========
+        function initSplashAnimation() {
+            const canvas = document.getElementById('animation-canvas');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xe0f7fa);
+            
+            const camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            camera.position.z = 5;
+            
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 5, 5);
+            scene.add(directionalLight);
+            
+            // Create Penguin (simplified 3D model)
+            const penguinGroup = new THREE.Group();
+            
+            // Body (black)
+            const bodyGeometry = new THREE.SphereGeometry(0.8, 32, 32);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ color: 0x1a1a1a });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.scale.y = 1.2;
+            penguinGroup.add(body);
+            
+            // Belly (white)
+            const bellyGeometry = new THREE.SphereGeometry(0.55, 32, 32);
+            const bellyMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff });
+            const belly = new THREE.Mesh(bellyGeometry, bellyMaterial);
+            belly.position.z = 0.35;
+            belly.scale.y = 1.1;
+            penguinGroup.add(belly);
+            
+            // Head
+            const headGeometry = new THREE.SphereGeometry(0.45, 32, 32);
+            const headMaterial = new THREE.MeshPhongMaterial({ color: 0x1a1a1a });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 0.9;
+            penguinGroup.add(head);
+            
+            // Face (white patch)
+            const faceGeometry = new THREE.SphereGeometry(0.35, 32, 32);
+            const faceMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff });
+            const face = new THREE.Mesh(faceGeometry, faceMaterial);
+            face.position.set(0, 0.85, 0.25);
+            penguinGroup.add(face);
+            
+            // Eyes
+            const eyeGeometry = new THREE.SphereGeometry(0.08, 16, 16);
+            const eyeMaterial = new THREE.MeshPhongMaterial({ color: 0x000000 });
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.15, 0.95, 0.38);
+            penguinGroup.add(leftEye);
+            
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(0.15, 0.95, 0.38);
+            penguinGroup.add(rightEye);
+            
+            // Beak
+            const beakGeometry = new THREE.ConeGeometry(0.1, 0.25, 16);
+            const beakMaterial = new THREE.MeshPhongMaterial({ color: 0xffa500 });
+            const beak = new THREE.Mesh(beakGeometry, beakMaterial);
+            beak.position.set(0, 0.8, 0.5);
+            beak.rotation.x = Math.PI / 2;
+            penguinGroup.add(beak);
+            
+            // Feet
+            const footGeometry = new THREE.BoxGeometry(0.25, 0.08, 0.35);
+            const footMaterial = new THREE.MeshPhongMaterial({ color: 0xffa500 });
+            const leftFoot = new THREE.Mesh(footGeometry, footMaterial);
+            leftFoot.position.set(-0.25, -1.05, 0.1);
+            penguinGroup.add(leftFoot);
+            
+            const rightFoot = new THREE.Mesh(footGeometry, footMaterial);
+            rightFoot.position.set(0.25, -1.05, 0.1);
+            penguinGroup.add(rightFoot);
+            
+            // Wings/Flippers
+            const wingGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+            const wingMaterial = new THREE.MeshPhongMaterial({ color: 0x1a1a1a });
+            
+            const leftWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            leftWing.scale.set(0.5, 1.5, 0.3);
+            leftWing.position.set(-0.7, 0.1, 0);
+            leftWing.rotation.z = 0.3;
+            penguinGroup.add(leftWing);
+            
+            const rightWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            rightWing.scale.set(0.5, 1.5, 0.3);
+            rightWing.position.set(0.7, 0.1, 0);
+            rightWing.rotation.z = -0.3;
+            penguinGroup.add(rightWing);
+            
+            penguinGroup.position.set(0, -0.5, 0);
+            scene.add(penguinGroup);
+            
+            // Snowball
+            const snowballGeometry = new THREE.SphereGeometry(0.2, 32, 32);
+            const snowballMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xffffff,
+                emissive: 0x444444
+            });
+            const snowball = new THREE.Mesh(snowballGeometry, snowballMaterial);
+            snowball.position.set(0, 0.2, 0.8);
+            snowball.visible = false;
+            scene.add(snowball);
+            
+            // Snow particles for explosion
+            const particles = [];
+            const particleGeometry = new THREE.SphereGeometry(0.05, 8, 8);
+            const particleMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            
+            for (let i = 0; i < 30; i++) {
+                const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+                particle.visible = false;
+                particles.push({
+                    mesh: particle,
+                    velocity: new THREE.Vector3()
+                });
+                scene.add(particle);
+            }
+            
+            // Animation states
+            let animationPhase = 'waddle'; // waddle, throw, flying, explode
+            let time = 0;
+            let throwStartTime = 0;
+            
+            function animate() {
+                time += 0.016;
+                
+                if (animationPhase === 'waddle') {
+                    // Penguin waddles side to side
+                    penguinGroup.rotation.z = Math.sin(time * 5) * 0.1;
+                    penguinGroup.position.y = -0.5 + Math.abs(Math.sin(time * 5)) * 0.05;
+                    
+                    // Raise wing to throw after 1.5 seconds
+                    if (time > 1.5) {
+                        animationPhase = 'windup';
+                    }
+                } else if (animationPhase === 'windup') {
+                    // Wind up to throw
+                    rightWing.rotation.z = THREE.MathUtils.lerp(rightWing.rotation.z, -1.5, 0.1);
+                    snowball.visible = true;
+                    snowball.position.set(0.5, 0.5, 0.8);
+                    
+                    if (time > 2.2) {
+                        animationPhase = 'throw';
+                        throwStartTime = time;
+                    }
+                } else if (animationPhase === 'throw') {
+                    // Throw motion
+                    rightWing.rotation.z = THREE.MathUtils.lerp(rightWing.rotation.z, 0.5, 0.3);
+                    
+                    animationPhase = 'flying';
+                } else if (animationPhase === 'flying') {
+                    // Snowball flies toward camera
+                    const flyTime = time - throwStartTime;
+                    snowball.position.z = 0.8 + flyTime * 4;
+                    snowball.position.y = 0.5 + flyTime * 0.5 - flyTime * flyTime * 0.5;
+                    snowball.scale.setScalar(1 + flyTime * 0.5);
+                    
+                    // Penguin watches
+                    head.rotation.x = -0.2;
+                    
+                    if (snowball.position.z > 4.5) {
+                        animationPhase = 'explode';
+                        snowball.visible = false;
+                        
+                        // Initialize explosion particles
+                        particles.forEach(p => {
+                            p.mesh.visible = true;
+                            p.mesh.position.set(0, 0.5, 4.5);
+                            p.velocity.set(
+                                (Math.random() - 0.5) * 3,
+                                (Math.random() - 0.5) * 3,
+                                (Math.random() - 0.5) * 3
+                            );
+                        });
+                    }
+                } else if (animationPhase === 'explode') {
+                    // Explosion particles
+                    let allGone = true;
+                    particles.forEach(p => {
+                        p.mesh.position.add(p.velocity.clone().multiplyScalar(0.05));
+                        p.velocity.y -= 0.1;
+                        p.mesh.scale.multiplyScalar(0.97);
+                        
+                        if (p.mesh.scale.x > 0.1) allGone = false;
+                    });
+                    
+                    if (allGone) {
+                        // End animation, go to homepage
+                        setTimeout(() => {
+                            document.getElementById('splash-screen').classList.add('hidden');
+                        }, 500);
+                        return;
+                    }
+                }
+                
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+        
+        // ========== MENU FUNCTIONALITY ==========
+        const hamburgerBtn = document.getElementById('hamburger-btn');
+        const sideMenu = document.getElementById('side-menu');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const menuItems = document.querySelectorAll('.menu-item');
+        
+        function openMenu() {
+            sideMenu.classList.add('active');
+            menuOverlay.classList.add('active');
+        }
+        
+        function closeMenu() {
+            sideMenu.classList.remove('active');
+            menuOverlay.classList.remove('active');
+        }
+        
+        hamburgerBtn.addEventListener('click', openMenu);
+        menuOverlay.addEventListener('click', closeMenu);
+        
+        // ========== PAGE NAVIGATION ==========
+        function navigateTo(pageId) {
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // Show target page
+            document.getElementById(pageId).classList.add('active');
+            
+            // Update menu active state
+            menuItems.forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.page === pageId) {
+                    item.classList.add('active');
+                }
+            });
+            
+            closeMenu();
+        }
+        
+        menuItems.forEach(item => {
+            item.addEventListener('click', () => {
+                navigateTo(item.dataset.page);
+            });
+        });
+        
+        // ========== LINK PAGE FUNCTIONALITY ==========
+        const linkInput = document.getElementById('link-input');
+        const saveLinkBtn = document.getElementById('save-link-btn');
+        const currentLinkDisplay = document.getElementById('current-link-display');
+        const savedLinkText = document.getElementById('saved-link-text');
+        
+        // Load saved link on init
+        function loadSavedLink() {
+            const savedLink = Storage.get('moneads_link');
+            if (savedLink) {
+                linkInput.value = savedLink;
+                savedLinkText.textContent = savedLink;
+                currentLinkDisplay.style.display = 'block';
+            }
+        }
+        
+        saveLinkBtn.addEventListener('click', () => {
+            const link = linkInput.value.trim();
+            
+            if (!link) {
+                showToast('Please enter a link', 'error');
+                return;
+            }
+            
+            // Basic URL validation
+            if (!link.startsWith('http://') && !link.startsWith('https://')) {
+                showToast('Link must start with http:// or https://', 'error');
+                return;
+            }
+            
+            Storage.set('moneads_link', link);
+            savedLinkText.textContent = link;
+            currentLinkDisplay.style.display = 'block';
+            showToast('Link saved successfully!', 'success');
+        });
+        
+        // ========== SETTINGS PAGE FUNCTIONALITY ==========
+        const profilePhoto = document.getElementById('profile-photo');
+        const profileEmoji = document.getElementById('profile-emoji');
+        const profileImg = document.getElementById('profile-img');
+        const photoInput = document.getElementById('photo-input');
+        const nicknameInput = document.getElementById('nickname-input');
+        const saveProfileBtn = document.getElementById('save-profile-btn');
+        
+        function loadProfile() {
+            const profile = Storage.get('moneads_profile') || {};
+            
+            if (profile.photo) {
+                profileImg.src = profile.photo;
+                profileImg.style.display = 'block';
+                profileEmoji.style.display = 'none';
+            }
+            
+            if (profile.nickname) {
+                nicknameInput.value = profile.nickname;
+            }
+        }
+        
+        profilePhoto.addEventListener('click', () => {
+            photoInput.click();
+        });
+        
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    profileImg.src = event.target.result;
+                    profileImg.style.display = 'block';
+                    profileEmoji.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        saveProfileBtn.addEventListener('click', () => {
+            const profile = {
+                photo: profileImg.src || null,
+                nickname: nicknameInput.value.trim()
+            };
+            
+            Storage.set('moneads_profile', profile);
+            showToast('Profile saved!', 'success');
+        });
+        
+        // ========== VIEW BUTTON LOGIC ==========
+        const viewBtn = document.getElementById('view-btn');
+        
+        viewBtn.addEventListener('click', () => {
+            const link = Storage.get('moneads_link');
+            
+            if (!link) {
+                showToast('No link saved! Go to Link page first.', 'error');
+                return;
+            }
+            
+            // Open link in new tab (simulates Chrome browser)
+            window.open(link, '_blank');
+            showToast('Opening link...', 'success');
+        });
+        
+        // ========== AUTO VIEW BUTTON LOGIC ==========
+        const autoBtn = document.getElementById('auto-btn');
+        const timerDisplay = document.getElementById('timer-display');
+        
+        let isAutoViewActive = false;
+        let autoViewTimer = null;
+        let countdownInterval = null;
+        let openedWindow = null;
+        
+        function updateTimerDisplay(text) {
+            timerDisplay.textContent = text;
+        }
+        
+        function startAutoView() {
+            const link = Storage.get('moneads_link');
+            
+            if (!link) {
+                showToast('No link saved! Go to Link page first.', 'error');
+                return;
+            }
+            
+            isAutoViewActive = true;
+            autoBtn.textContent = 'Stop';
+            autoBtn.classList.remove('btn-auto');
+            autoBtn.classList.add('btn-stop');
+            
+            runAutoViewCycle(link);
+        }
+        
+        function runAutoViewCycle(link) {
+            if (!isAutoViewActive) return;
+            
+            // Open link
+            openedWindow = window.open(link, '_blank');
+            showToast('Opening link...', 'success');
+            updateTimerDisplay('Viewing... returning in 15s');
+            
+            let countdown = 15;
+            countdownInterval = setInterval(() => {
+                countdown--;
+                updateTimerDisplay(`Viewing... returning in ${countdown}s`);
+            }, 1000);
+            
+            // Wait 15 seconds then "return" to app
+            autoViewTimer = setTimeout(() => {
+                clearInterval(countdownInterval);
+                
+                if (!isAutoViewActive) return;
+                
+                // Try to close the opened window (may not work due to browser security)
+                if (openedWindow) {
+                    try {
+                        openedWindow.close();
+                    } catch (e) {
+                        // Browser may prevent closing
+                    }
+                }
+                
+                updateTimerDisplay('Returned! Reopening in 5s');
+                showToast('Returned to MoneAds', 'success');
+                
+                let waitCountdown = 5;
+                countdownInterval = setInterval(() => {
+                    waitCountdown--;
+                    updateTimerDisplay(`Reopening in ${waitCountdown}s`);
+                }, 1000);
+                
+                // Wait 5 seconds then reopen
+                autoViewTimer = setTimeout(() => {
+                    clearInterval(countdownInterval);
+                    
+                    if (isAutoViewActive) {
+                        runAutoViewCycle(link);
+                    }
+                }, 5000);
+                
+            }, 15000);
+        }
+        
+        function stopAutoView() {
+            isAutoViewActive = false;
+            
+            if (autoViewTimer) {
+                clearTimeout(autoViewTimer);
+                autoViewTimer = null;
+            }
+            
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            
+            autoBtn.textContent = 'Auto View';
+            autoBtn.classList.remove('btn-stop');
+            autoBtn.classList.add('btn-auto');
+            
+            updateTimerDisplay('');
+            showToast('Auto View stopped', 'success');
+        }
+        
+        autoBtn.addEventListener('click', () => {
+            if (isAutoViewActive) {
+                stopAutoView();
+            } else {
+                startAutoView();
+            }
+        });
+        
+        // ========== INITIALIZATION ==========
+        document.addEventListener('DOMContentLoaded', () => {
+            // Start splash animation
+            initSplashAnimation();
+            
+            // Load saved data
+            loadSavedLink();
+            loadProfile();
+        });
+    </script>
+</body>
+</html>
